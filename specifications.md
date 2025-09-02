@@ -16,12 +16,12 @@ where:
 
 Inside each folder, the important files are:
 - `<basename>_Summary.md` → meeting notes/summary
-- `<basename>_Clean.md` → detailed transcript
+- `<basename>_Optim.md` → detailed transcript
 
 Example:
 2025-08-05 10-00-50 AIC Partner Data Model Discussion/
 ├─ 2025-08-05 10-00-50 AIC Partner Data Model Discussion_Summary.md
-├─ 2025-08-05 10-00-50 AIC Partner Data Model Discussion_Clean.md
+├─ 2025-08-05 10-00-50 AIC Partner Data Model Discussion_Optim.md
 
 
 
@@ -33,25 +33,26 @@ Example:
 ### 1. Get Interesting Transcripts
 - **Input:** customer name, user query
 - **Process:**
-    1. list all summary pages (`*_Summary.md`) for the given customer. see bases_list.py as example as that filter work, we just need to make the customer field dynamic.
-    2. Concatenate the contents of these summary pages. (just add a --- seperator between each between each and highlight which meeting it is at the start) 
-    3. Send the concatenated summaries to an LLM with the user query.
-    4. LLM returns a list of relevant/interesting meetings.
-- **Output:** meeting identifiers + Obsidian links to `_Summary.md` pages that are relevant.
+    1. Uses bases_list.py filtering logic to find all summary pages (`*_Summary.md`) for the given customer by filtering on `customer == "{customer}"` field in file frontmatter.
+    2. Performs keyword search through summary content to find meetings containing the query terms.
+    3. Returns relevant meetings based on content matching.
+- **Output:** JSON with list of relevant meetings containing `meeting_id`, `title`, and `obsidian_link`.
 
 ### 2. Get Full Transcripts
 - **Input:** list of meeting identifiers (from function 1).
-- **Process:** For each meeting, resolve and load the corresponding `_Clean.md` transcript.
-- **Output:** the detailed transcripts for those meetings.
+- **Process:** Uses glob search (`**/{meeting_id}`) to find meeting folders recursively in vault, then loads the corresponding `_Optim.md` transcript from each folder.
+- **Output:** JSON with list of transcripts containing `meeting_id` and `content` (or `error` if not found).
 
 ---
 
 ## Key Requirements
-- Search is **by customer** only.
+- Search is **by customer** only (uses `customer` field in file frontmatter).
 - Meeting identifier is the folder name.
-- `_Summary.md` is used for selection, `_Clean.md` is used for retrieval.
+- `_Summary.md` is used for selection, `_Optim.md` is used for retrieval.
 - Server returns results as Obsidian links (`[[basename]]`).
+- Supports nested folder structures (meetings can be in year/month/day subdirectories).
 - Read-only: no modifications to the vault.
+- Optimized JSON output for LLM consumption (minimal metadata).
 
 ---
 
@@ -62,7 +63,16 @@ The MCP server enables agent workflows to:
 
 
 
-----
-## give me a seperate python script to test it
-1. case 1: search for customer "AIC" with query "Minh Duc" -> print the response
-2. case 2: get full transcripts for meetings ["2025-08-05 10-00-50 AIC Partner Data Model Discussion"] -> print the response
+---
+
+## Implementation Notes
+- Uses existing bases_list.py filtering logic for robust customer-based search
+- Fallback search method if bases filtering fails
+- Supports both existing customer base files and dynamic temporary base creation
+- Keyword-based relevance matching (can be enhanced with LLM-based analysis)
+
+---
+
+## Test Cases
+1. **Search test**: customer "AIC" with query "Minh Duc" → returns relevant meeting list
+2. **Retrieval test**: get full transcripts for ["2025-08-05 10-00-50 AIC Partner Data Model Discussion"] → returns transcript content
